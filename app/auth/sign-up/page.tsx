@@ -22,7 +22,6 @@ export default function Page() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
-    const supabase = createClient()
     setIsLoading(true)
     setError(null)
 
@@ -33,12 +32,13 @@ export default function Page() {
     }
 
     try {
+      const supabase = createClient()
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: email.trim(),
         password,
         options: {
           data: {
-            name: name,
+            name: name.trim(),
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
@@ -52,12 +52,18 @@ export default function Page() {
           router.push("/auth/sign-up-success")
         } else {
           // User is immediately logged in (email confirmation disabled)
-          router.push("/dashboard")
-          router.refresh()
+          window.location.replace("/dashboard")
         }
       }
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "An error occurred")
+      const message = error instanceof Error ? error.message : ""
+      if (/fetch|network|timeout/i.test(message)) {
+        setError("Account services are temporarily unavailable. Try again or browse recipes as a guest.")
+      } else if (/sending confirmation|email.*limit|not authorized|email address.*invalid/i.test(message)) {
+        setError("We couldn't send a confirmation. Check your email address or browse recipes as a guest.")
+      } else {
+        setError(message || "Please try again.")
+      }
     } finally {
       setIsLoading(false)
     }
@@ -90,7 +96,7 @@ export default function Page() {
                     <Label htmlFor="email">Email</Label>
                     <Input
                       id="email"
-                      type="email"
+                      type="email" autoComplete="email"
                       placeholder="m@example.com"
                       required
                       value={email}
@@ -99,11 +105,11 @@ export default function Page() {
                   </div>
                   <div className="grid gap-2">
                     <div className="flex items-center">
-                      <Label htmlFor="password">Password</Label>
+                      <Label htmlFor="password">Password (8 or more characters)</Label>
                     </div>
                     <Input
                       id="password"
-                      type="password"
+                      type="password" minLength={8} autoComplete="new-password"
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -115,7 +121,7 @@ export default function Page() {
                     </div>
                     <Input
                       id="repeat-password"
-                      type="password"
+                      type="password" minLength={8} autoComplete="new-password"
                       required
                       value={repeatPassword}
                       onChange={(e) => setRepeatPassword(e.target.value)}
@@ -133,6 +139,7 @@ export default function Page() {
                   </Link>
                 </div>
               </form>
+              <Link className="block text-sm text-center underline underline-offset-4" href="/">Browse recipes as a guest</Link>
             </CardContent>
           </Card>
         </div>

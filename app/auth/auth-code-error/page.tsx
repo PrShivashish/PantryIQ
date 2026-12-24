@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
 export default function AuthCodeError() {
-  const errorMessage = "This sign-in link may have expired. Please request a new link."
+  const errorMessage = "This link may have expired or opened in a different browser. Try signing in if you confirmed your email."
 
   return (
     <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">

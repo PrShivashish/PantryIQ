@@ -43,7 +43,7 @@ export async function updateSession(request: NextRequest) {
 
   // Redirect unauthenticated users from protected routes
   if (protectedRoutes.some(route => pathname.startsWith(route)) && !user) {
-    const url = request.nextUrl.clone()
+    const url = new URL("/auth/login", process.env.RENDER_EXTERNAL_URL || request.nextUrl.origin)
     url.pathname = "/auth/login"
     url.searchParams.set("redirectedFrom", pathname)
     return NextResponse.redirect(url)

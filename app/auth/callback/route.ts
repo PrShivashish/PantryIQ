@@ -2,38 +2,24 @@ import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url)
+  const { searchParams } = request.nextUrl
+  const origin = process.env.RENDER_EXTERNAL_URL || request.nextUrl.origin
+  const next = searchParams.get("next") === "/protected" ? "/protected" : "/dashboard"
   const code = searchParams.get("code")
-  const error = searchParams.get("error")
-  const error_description = searchParams.get("error_description")
-  
-  // if "next" is in param, use it as the redirect URL
-  const requested = searchParams.get("next")
-  const next = requested === "/protected" ? requested : "/dashboard"
-
-  // Handle OAuth errors
-  if (error) {
-    return NextResponse.redirect(`${origin}/auth/auth-code-error?error=${encodeURIComponent(error_description || error)}`)
+  const redirect = (path: string) => {
+    const response = NextResponse.redirect(new URL(path, origin))
+    response.headers.set("Cache-Control", "private, no-store")
+    response.headers.set("Referrer-Policy", "no-referrer")
+    return response
   }
-
-  if (code) {
-    const supabase = await createClient()
-    
+  if (code && !searchParams.has("error")) {
     try {
-      const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
-      
-      if (exchangeError) {
-        return NextResponse.redirect(`${origin}/auth/auth-code-error?error=${encodeURIComponent(exchangeError.message)}`)
-      }
-
-      if (data.user) {
-        return NextResponse.redirect(new URL(next, origin))
-      }
-    } catch (err) {
-      return NextResponse.redirect(`${origin}/auth/auth-code-error?error=${encodeURIComponent("An unexpected error occurred")}`)
+      const supabase = await createClient()
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+      if (!error && data.session) return redirect(next)
+    } catch {
+      // Never put confirmation codes or provider responses in browser history.
     }
   }
-
-  // No code provided or other issues
-  return NextResponse.redirect(`${origin}/auth/auth-code-error?error=${encodeURIComponent("No authentication code provided")}`)
+  return redirect("/auth/auth-code-error")
 }

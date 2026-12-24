@@ -30,11 +30,11 @@ export default function Page() {
                   <span>Check your email to verify your account</span>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  We&apos;ve sent a confirmation email to your inbox. Please click the verification link 
+                  If your address is eligible, follow the link in your confirmation email
                   to activate your account and start discovering amazing recipes.
                 </p>
               </div>
-              
+
               <div className="space-y-3">
                 <Link href="/auth/login" className="block">
                   <Button className="w-full">
@@ -50,10 +50,7 @@ export default function Page() {
 
               <div className="text-center">
                 <p className="text-xs text-muted-foreground">
-                  Didn&apos;t receive the email? Check your spam folder or{" "}
-                  <button className="text-primary hover:underline">
-                    resend verification email
-                  </button>
+                  Open the link in the browser where you signed up. If you already have an account, sign in instead.
                 </p>
               </div>
             </CardContent>

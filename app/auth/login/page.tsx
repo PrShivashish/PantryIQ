@@ -8,39 +8,39 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 
 export default function Page() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const router = useRouter()
-  const searchParams = useSearchParams()
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
-    const supabase = createClient()
     setIsLoading(true)
     setError(null)
 
     try {
+      const supabase = createClient()
       const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       })
       
       if (error) throw error
       
-      if (data.user) {
-        // Get redirect URL from search params or default to dashboard
-        const redirectedFrom = searchParams.get("redirectedFrom") || "/dashboard"
-        router.push(redirectedFrom)
-        router.refresh() // Refresh to update auth state
-      }
+      if (!data.session) throw new Error("Please sign in again.")
+      const next = new URLSearchParams(window.location.search).get("redirectedFrom")
+      window.location.replace(next === "/protected" ? "/protected" : "/dashboard")
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "An error occurred")
+      const message = error instanceof Error ? error.message : ""
+      if (/fetch|network|timeout/i.test(message)) {
+        setError("Account services are temporarily unavailable. Try again or browse recipes as a guest.")
+      } else if (/sending confirmation|email.*limit|not authorized|email address.*invalid/i.test(message)) {
+        setError("We couldn't send a confirmation. Check your email address or browse recipes as a guest.")
+      } else {
+        setError(message || "Please try again.")
+      }
     } finally {
       setIsLoading(false)
     }
@@ -68,7 +68,7 @@ export default function Page() {
                   </Label>
                   <Input
                     id="email"
-                    type="email"
+                    type="email" autoComplete="email"
                     placeholder="chef@example.com"
                     required
                     value={email}
@@ -82,7 +82,7 @@ export default function Page() {
                   </Label>
                   <Input
                     id="password"
-                    type="password"
+                    type="password" autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -98,6 +98,7 @@ export default function Page() {
                   {isLoading ? "Signing in..." : "Sign in"}
                 </Button>
               </form>
+              <Link className="block text-sm text-center underline underline-offset-4" href="/">Browse recipes as a guest</Link>
 
               <div className="text-center">
                 <p className="text-sm text-muted-foreground">
