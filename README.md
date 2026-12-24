@@ -1,3 +1,21 @@
+<!-- project-guide -->
+# PantryIQ · Cooking with ingredients on hand
+
+[**Open live project**](https://pantryiq.onrender.com/) · [Browse source](https://github.com/PrShivashish/PantryIQ/tree/main) · [Commit history](https://github.com/PrShivashish/PantryIQ/commits/main/)
+
+Browse as a guest, then try rice and onion together. Compare the matches with a single-ingredient search. The dashboard can use its bundled catalogue when the recipe service is slow.
+
+<details>
+<summary><strong>Follow the implementation</strong></summary>
+
+[app/dashboard](./app/dashboard) → [app/auth](./app/auth) → [backend](./backend)
+
+</details>
+
+<!-- /project-guide -->
+
+---
+
 # 🍳 PantryIQ | The Intelligent Culinary Engine
 
 ## Search without an account
