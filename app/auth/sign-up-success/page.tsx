@@ -2,6 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { CheckCircleIcon, MailIcon } from "lucide-react"
 import Link from "next/link"
+import ResendConfirmation from "./resend-confirmation"
 
 export default function Page() {
   return (
@@ -18,9 +19,9 @@ export default function Page() {
               <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
                 <CheckCircleIcon className="h-8 w-8 text-green-600" />
               </div>
-              <CardTitle className="text-2xl font-semibold">Welcome to PantryIQ!</CardTitle>
+              <CardTitle className="text-2xl font-semibold">Confirm your email</CardTitle>
               <CardDescription className="text-base">
-                Your account has been created successfully
+                One more step before you sign in.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -31,7 +32,7 @@ export default function Page() {
                 </div>
                 <p className="text-sm text-muted-foreground">
                   If your address is eligible, follow the link in your confirmation email
-                  to activate your account and start discovering amazing recipes.
+                  to finish setting up your PantryIQ account.
                 </p>
               </div>
 
@@ -53,6 +54,7 @@ export default function Page() {
                   Open the link in the browser where you signed up. If you already have an account, sign in instead.
                 </p>
               </div>
+              <ResendConfirmation />
             </CardContent>
           </Card>
         </div>

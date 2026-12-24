@@ -101,6 +101,9 @@ export default function Page() {
                   {isLoading ? "Signing in..." : "Sign in"}
                 </Button>
               </form>
+              {error && /not confirmed|unverified/i.test(error) && (
+                <Link href="/auth/sign-up-success" className="block text-center text-sm underline">Request a new confirmation link</Link>
+              )}
               <Link className="block text-sm text-center underline underline-offset-4" href="/">Browse recipes as a guest</Link>
 
               <div className="text-center">
