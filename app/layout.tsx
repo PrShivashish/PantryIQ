@@ -31,7 +31,7 @@ export default async function RootLayout({
   const signOut = async () => {
     "use server"
     const supabase = await createClient()
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: "local" })
     return redirect("/auth/login")
   }
 

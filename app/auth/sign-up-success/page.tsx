@@ -51,7 +51,7 @@ export default function Page() {
 
               <div className="text-center">
                 <p className="text-xs text-muted-foreground">
-                  Open the link in the browser where you signed up. If you already have an account, sign in instead.
+                  Check your spam folder for a message from PantryIQ. Open the link in the browser where you signed up. If you already have an account, sign in instead.
                 </p>
               </div>
               <ResendConfirmation />
