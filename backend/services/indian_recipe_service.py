@@ -18,16 +18,13 @@ class IndianRecipeService:
     
     def __init__(self):
         self.recipes = []
-        self.csv_path = os.path.join(os.path.dirname(__file__), "__pycache__", "IndianFoodDatasetCSV.csv")
+        self.csv_path = os.path.join(os.path.dirname(__file__), "IndianFoodDatasetCSV.csv")
         self.image_service = get_image_service()
         self._load_recipes()
     
     def _load_recipes(self):
         """Load recipes from CSV file"""
         try:
-            if not os.path.exists(self.csv_path):
-                self.csv_path = os.path.join(os.path.dirname(__file__), "IndianFoodDatasetCSV.csv")
-            
             if not os.path.exists(self.csv_path):
                 logger.error(f"❌ CSV file not found at {self.csv_path}")
                 return

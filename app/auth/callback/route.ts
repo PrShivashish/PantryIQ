@@ -8,11 +8,11 @@ export async function GET(request: NextRequest) {
   const error_description = searchParams.get("error_description")
   
   // if "next" is in param, use it as the redirect URL
-  const next = searchParams.get("next") ?? "/dashboard"
+  const requested = searchParams.get("next")
+  const next = requested === "/protected" ? requested : "/dashboard"
 
   // Handle OAuth errors
   if (error) {
-    console.error("OAuth error:", error, error_description)
     return NextResponse.redirect(`${origin}/auth/auth-code-error?error=${encodeURIComponent(error_description || error)}`)
   }
 
@@ -23,25 +23,13 @@ export async function GET(request: NextRequest) {
       const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
       
       if (exchangeError) {
-        console.error("Session exchange error:", exchangeError)
         return NextResponse.redirect(`${origin}/auth/auth-code-error?error=${encodeURIComponent(exchangeError.message)}`)
       }
 
       if (data.user) {
-        // Successfully authenticated
-        const forwardedHost = request.headers.get("x-forwarded-host")
-        const isLocalEnv = process.env.NODE_ENV === "development"
-        
-        if (isLocalEnv) {
-          return NextResponse.redirect(`${origin}${next}`)
-        } else if (forwardedHost) {
-          return NextResponse.redirect(`https://${forwardedHost}${next}`)
-        } else {
-          return NextResponse.redirect(`${origin}${next}`)
-        }
+        return NextResponse.redirect(new URL(next, origin))
       }
     } catch (err) {
-      console.error("Unexpected error during authentication:", err)
       return NextResponse.redirect(`${origin}/auth/auth-code-error?error=${encodeURIComponent("An unexpected error occurred")}`)
     }
   }

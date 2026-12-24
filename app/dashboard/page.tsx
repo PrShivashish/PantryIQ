@@ -11,8 +11,26 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { useToast } from "@/hooks/use-toast"
 
-// This constant will dynamically use the live URL on Render or the local one on your machine.
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+import { findRecipes } from "@/lib/find-recipes"
+
+const apiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "")
+const localOnly = !apiUrl || (process.env.NODE_ENV === "production" &&
+  !apiUrl.startsWith("https://"))
+
+async function requestRecipes(mode: "ingredients" | "name", query: string, signal: AbortSignal) {
+  if (localOnly) {
+    const rows = await findRecipes(query, mode)
+    signal.throwIfAborted()
+    return Response.json(mode === "name" ? { recipes: rows } : rows)
+  }
+  if (mode === "name") {
+    return fetch(apiUrl + "/api/recipes/search?limit=12&query=" + encodeURIComponent(query), { signal })
+  }
+  return fetch(apiUrl + "/api/recipes/suggest", {
+    method: "POST", headers: { "Content-Type": "application/json" }, signal,
+    body: JSON.stringify({ available_ingredients: query.split(",").map(s => s.trim()).filter(Boolean), max_recipes: 12 })
+  })
+}
 
 interface Recipe {
   id: string
@@ -77,6 +95,7 @@ export default function DashboardPage() {
   }
 
   const checkBackendConnection = async () => {
+    if (localOnly) { setBackendConnected(true); return }
     try {
       const response = await fetch(`${apiUrl}/api/health`, {
         method: 'GET',
@@ -88,7 +107,6 @@ export default function DashboardPage() {
         throw new Error('Backend not responding')
       }
     } catch (error) {
-      console.log('Backend not available')
       setBackendConnected(false)
     }
   }
@@ -100,15 +118,11 @@ export default function DashboardPage() {
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), 60000) // **(60s Timeout)**
       
-      const response = await fetch(`${apiUrl}/api/recipes/search?limit=12`, { 
-        signal: controller.signal,
-        keepalive: true 
-      })
-      clearTimeout(timeoutId)
+      const response = await requestRecipes("name", "", controller.signal)
+      clearTimeout(timeoutId)
       
       if (response.ok) {
         const data = await response.json()
-        console.log('Initial recipes loaded:', data)
         setRecipes(data.recipes || [])
         setBackendConnected(true)
       } else {
@@ -148,33 +162,22 @@ export default function DashboardPage() {
     ingredientSearchAbortRef.current = controller
     const timer = setTimeout(() => controller.abort(), 60000)
     try {
-      const ingredientList = ingredients.split(',').map(i => i.trim()).filter(i => i)
       
       if (!backendConnected) {
         toast({
           title: "Backend Not Connected",
-          description: "Please start the backend server first!",
+          description: "Please refresh the page and try again.",
           variant: "destructive"
         })
         setSearching(false)
         return
       }
 
-      const recipesResponse = await fetch(`${apiUrl}/api/recipes/suggest`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          available_ingredients: ingredientList,
-          max_recipes: 12
-        }),
-        signal: controller.signal,
-        keepalive: true
-      })
-      if (controller.signal.aborted) return
+      const recipesResponse = await requestRecipes("ingredients", ingredients, controller.signal)
+      if (controller.signal.aborted) return
 
       if (recipesResponse.ok) {
         const recipesData = await recipesResponse.json()
-        console.log('Recipes received:', recipesData)
         
         // Handle both array and object responses
         const recipeArray = Array.isArray(recipesData) ? recipesData : (recipesData.recipes || [])
@@ -210,7 +213,7 @@ export default function DashboardPage() {
       }
       toast({
         title: "Search Error",
-        description: "Failed to search recipes. Check if backend is running on port 8000.",
+        description: "Try a shorter search with up to 12 ingredients.",
         variant: "destructive"
       })
       setRecipes([])
@@ -246,7 +249,7 @@ export default function DashboardPage() {
     if (!backendConnected) {
       toast({
         title: "Backend Not Connected",
-        description: "Please start the backend server first!",
+        description: "Please refresh the page and try again.",
         variant: "destructive"
       })
       return
@@ -258,16 +261,12 @@ export default function DashboardPage() {
       if (querySearchAbortRef.current) querySearchAbortRef.current.abort()
       querySearchAbortRef.current = new AbortController()
       
-      console.log('Searching for recipe:', searchQuery)
       
-      const response = await fetch(`${apiUrl}/api/recipes/search?query=${encodeURIComponent(searchQuery)}&limit=12`, { 
-        signal: querySearchAbortRef.current.signal, 
-        keepalive: true 
-      })
-      
-      if (response.ok) {
+      const active = querySearchAbortRef.current
+      const response = await requestRecipes("name", searchQuery, active.signal)
+      if (active !== querySearchAbortRef.current) return
+      if (response.ok) {
         const data = await response.json()
-        console.log('Query search results:', data)
         
         const recipeArray = data.recipes || []
         setRecipes(recipeArray)
@@ -295,7 +294,7 @@ export default function DashboardPage() {
       }
       toast({
         title: "Search Error",
-        description: "Failed to search recipes. Check if backend is running on port 8000.",
+        description: "Try a shorter search with up to 12 ingredients.",
         variant: "destructive"
       })
       setRecipes([])
@@ -329,7 +328,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={backendConnected ? "default" : "secondary"}>
-            {backendConnected ? "API Connected" : "Offline Mode"}
+            {backendConnected ? (localOnly ? "Built-in catalogue" : "API connected") : "Search unavailable"}
           </Badge>
           <Button 
             className="w-fit"

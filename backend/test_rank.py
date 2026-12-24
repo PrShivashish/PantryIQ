@@ -32,3 +32,30 @@ def test_suggestion_endpoint():
     assert len(response.json()) == 3
     assert all(0 < row["match_score"] <= 1 for row in response.json())
     assert client.post(url, json={"available_ingredients": [" "]}).status_code == 422
+
+
+def test_web_catalog_parity():
+    """Require the same order and ingredient evidence on the shared fixtures."""
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+    import pytest
+
+    root = Path(__file__).resolve().parents[1]
+    if not shutil.which("node") or not (root / "node_modules/csv-parse").exists():
+        pytest.skip("Install the frontend dependencies to test cross-runtime matching")
+    queries = ["rice,onion", "rice, Rice, onion", "egg", "tomato, garlic", "green chilli, salt",
+               "mustard seeds", "nonexistentingredient"]
+    code = """
+    import {searchCatalog} from './lib/catalog.mjs'
+    console.log(JSON.stringify(JSON.parse(process.argv[1]).map(q =>
+      searchCatalog(q, 'ingredients').map(r => [r.id, r.matched_ingredients, r.missing_ingredients]))))
+    """
+    web = json.loads(subprocess.check_output(
+        ["node", "--input-type=module", "-e", code, json.dumps(queries)], cwd=root))
+    service = IndianRecipeService()
+    for query, rows in zip(queries, web, strict=True):
+        reference = service.search_by_ingredients(query.split(","), limit=12)
+        assert rows == [[r["id"], r["matched_ingredients"], r["missing_ingredients"]]
+                        for r in reference], query

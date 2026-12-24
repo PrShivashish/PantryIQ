@@ -3,8 +3,9 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  typescript: {
-    ignoreBuildErrors: true,
+  outputFileTracingIncludes: {
+    "/": ["./backend/services/IndianFoodDatasetCSV.csv"],
+    "/dashboard": ["./backend/services/IndianFoodDatasetCSV.csv"],
   },
   images: {
     unoptimized: true,

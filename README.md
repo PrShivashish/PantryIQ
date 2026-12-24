@@ -1,5 +1,14 @@
 # 🍳 PantryIQ | The Intelligent Culinary Engine
 
+## Search without an account
+
+The homepage searches the bundled Indian recipe catalogue. Enter up to 12 ingredients separated by commas. Results show how many distinct pantry items are used and which ingredient entries still need checking. This text comparison cannot verify allergens, dietary safety or quantities.
+
+The web process loads the CSV once and builds a word index in memory. Deploy from the repository root with Node 22, the Supabase URL and public anonymous key, and the CSV included. Run `npm ci`, `npm run build` and `npm start`. The dashboard uses the same catalogue if NEXT_PUBLIC_API_URL is unset. Set that variable to the HTTPS FastAPI origin at build time to use the separate backend. A local development server can use HTTP.
+
+From backend, run `python -m pytest -q test_rank.py` after installing frontend and backend dependencies. The parity test compares ordered recipe IDs, matches and missing entries for seven queries across the two implementations.
+
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/user-attachments/assets/1a6f8b9e-b9b1-4d3b-8d76-e17f4150820f" alt="PantryIQ Banner" width="800"/>
 </p>

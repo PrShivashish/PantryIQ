@@ -2,14 +2,8 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
-interface AuthCodeErrorProps {
-  searchParams: {
-    error?: string
-  }
-}
-
-export default function AuthCodeError({ searchParams }: AuthCodeErrorProps) {
-  const errorMessage = searchParams.error ? decodeURIComponent(searchParams.error) : "Unknown error occurred"
+export default function AuthCodeError() {
+  const errorMessage = "This sign-in link may have expired. Please request a new link."
 
   return (
     <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
