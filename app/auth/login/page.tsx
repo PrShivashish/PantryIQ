@@ -8,15 +8,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 export default function Page() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
+  useEffect(() => { setReady(true) }, [])
   const [isLoading, setIsLoading] = useState(false)
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!ready || isLoading) return
     setIsLoading(true)
     setError(null)
 
@@ -61,12 +64,12 @@ export default function Page() {
               <CardDescription className="text-center text-base">Sign in to discover amazing recipes</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <form onSubmit={handleLogin} className="space-y-4">
+              <form method="post" onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email" className="text-sm font-medium">
                     Email
                   </Label>
-                  <Input
+                  <Input disabled={!ready}
                     id="email"
                     type="email" autoComplete="email"
                     placeholder="chef@example.com"
@@ -80,7 +83,7 @@ export default function Page() {
                   <Label htmlFor="password" className="text-sm font-medium">
                     Password
                   </Label>
-                  <Input
+                  <Input disabled={!ready}
                     id="password"
                     type="password" autoComplete="current-password"
                     required
@@ -94,7 +97,7 @@ export default function Page() {
                     {error}
                   </div>
                 )}
-                <Button type="submit" className="w-full h-11 text-base font-medium" disabled={isLoading}>
+                <Button type="submit" className="w-full h-11 text-base font-medium" disabled={!ready || isLoading}>
                   {isLoading ? "Signing in..." : "Sign in"}
                 </Button>
               </form>

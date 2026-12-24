@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 export default function Page() {
   const [name, setName] = useState("")
@@ -17,11 +17,14 @@ export default function Page() {
   const [password, setPassword] = useState("")
   const [repeatPassword, setRepeatPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
+  useEffect(() => { setReady(true) }, [])
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!ready || isLoading) return
     setIsLoading(true)
     setError(null)
 
@@ -79,11 +82,11 @@ export default function Page() {
               <CardDescription>Create a new account</CardDescription>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleSignUp}>
+              <form method="post" onSubmit={handleSignUp}>
                 <div className="flex flex-col gap-6">
                   <div className="grid gap-2">
                     <Label htmlFor="name">Full Name</Label>
-                    <Input
+                    <Input disabled={!ready}
                       id="name"
                       type="text"
                       placeholder="John Doe"
@@ -94,7 +97,7 @@ export default function Page() {
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="email">Email</Label>
-                    <Input
+                    <Input disabled={!ready}
                       id="email"
                       type="email" autoComplete="email"
                       placeholder="m@example.com"
@@ -107,7 +110,7 @@ export default function Page() {
                     <div className="flex items-center">
                       <Label htmlFor="password">Password (8 or more characters)</Label>
                     </div>
-                    <Input
+                    <Input disabled={!ready}
                       id="password"
                       type="password" minLength={8} autoComplete="new-password"
                       required
@@ -119,7 +122,7 @@ export default function Page() {
                     <div className="flex items-center">
                       <Label htmlFor="repeat-password">Repeat Password</Label>
                     </div>
-                    <Input
+                    <Input disabled={!ready}
                       id="repeat-password"
                       type="password" minLength={8} autoComplete="new-password"
                       required
@@ -128,7 +131,7 @@ export default function Page() {
                     />
                   </div>
                   {error && <p className="text-sm text-red-500">{error}</p>}
-                  <Button type="submit" className="w-full" disabled={isLoading}>
+                  <Button type="submit" className="w-full" disabled={!ready || isLoading}>
                     {isLoading ? "Creating an account..." : "Sign up"}
                   </Button>
                 </div>
