@@ -66,7 +66,7 @@ class RecipeResponse(BaseModel):
     total_user_ingredients: Optional[int] = Field(None, description="Total number of user ingredients")
 
 class RecipeRequest(BaseModel):
-    available_ingredients: List[str] = Field(..., description="List of available ingredients")
+    available_ingredients: List[str] = Field(..., min_length=1, max_length=50, description="List of available ingredients")
     dietary_restrictions: Optional[List[DietaryRestriction]] = None
     cuisine_preference: Optional[CuisineType] = None
     max_recipes: Optional[int] = Field(default=10, ge=1, le=50)

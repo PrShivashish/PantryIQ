@@ -54,7 +54,6 @@ export default function DashboardPage() {
   const [backendConnected, setBackendConnected] = useState(false)
   const ingredientSearchAbortRef = useRef<AbortController | null>(null)
   const querySearchAbortRef = useRef<AbortController | null>(null)
-  const lastIngredientKeyRef = useRef<string>("")
   const lastQueryRef = useRef<string>("")
   
   const router = useRouter()
@@ -143,19 +142,12 @@ export default function DashboardPage() {
       return
     }
 
-    // Avoid duplicate searches for same inputs
-    const key = ingredients.split(',').map(i => i.trim().toLowerCase()).filter(Boolean).sort().join(',')
-    if (key && key === lastIngredientKeyRef.current) {
-      toast({
-        title: "Already Searched",
-        description: "These ingredients were just searched. Try different ones!",
-      })
-      return
-    }
-    lastIngredientKeyRef.current = key
-
     setSearching(true)
-    try {
+    const controller = new AbortController()
+    ingredientSearchAbortRef.current?.abort()
+    ingredientSearchAbortRef.current = controller
+    const timer = setTimeout(() => controller.abort(), 60000)
+    try {
       const ingredientList = ingredients.split(',').map(i => i.trim()).filter(i => i)
       
       if (!backendConnected) {
@@ -168,20 +160,6 @@ export default function DashboardPage() {
         return
       }
 
-      // Use Python backend with algorithms
-      // Cancel any in-flight request
-      if (ingredientSearchAbortRef.current) ingredientSearchAbortRef.current.abort()
-      ingredientSearchAbortRef.current = new AbortController()
-      
-      console.log('Searching with ingredients:', ingredientList)
-      
-      // Optimized: Add timeout for search
-      const timeoutId = setTimeout(() => {
-        if (ingredientSearchAbortRef.current) {
-          ingredientSearchAbortRef.current.abort()
-        }
-      }, 60000) // **(60s Timeout)**
-      
       const recipesResponse = await fetch(`${apiUrl}/api/recipes/suggest`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -189,10 +167,10 @@ export default function DashboardPage() {
           available_ingredients: ingredientList,
           max_recipes: 12
         }),
-        signal: ingredientSearchAbortRef.current.signal,
+        signal: controller.signal,
         keepalive: true
       })
-      clearTimeout(timeoutId)
+      if (controller.signal.aborted) return
 
       if (recipesResponse.ok) {
         const recipesData = await recipesResponse.json()
@@ -219,6 +197,7 @@ export default function DashboardPage() {
         throw new Error(`Backend returned ${recipesResponse.status}`)
       }
     } catch (error: any) {
+      if (ingredientSearchAbortRef.current !== controller) return
       console.error('Search error:', error)
       if (error.name === 'AbortError') {
         toast({
@@ -236,11 +215,15 @@ export default function DashboardPage() {
       })
       setRecipes([])
     } finally {
-      setSearching(false)
-    }
-  }
+      clearTimeout(timer)
+      if (ingredientSearchAbortRef.current === controller) {
+        ingredientSearchAbortRef.current = null
+        setSearching(false)
+      }
+    }
+  }
 
-  const searchRecipesByQuery = async () => {
+  const searchRecipesByQuery = async () => {
     if (!searchQuery.trim()) {
       toast({
         title: "Please enter a recipe name",

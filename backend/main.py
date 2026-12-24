@@ -81,26 +81,20 @@ async def health_check():
 
 @app.post("/api/recipes/suggest", response_model=List[RecipeResponse])
 async def suggest_recipes(request: RecipeRequest) -> List[RecipeResponse]:
-    """
-    INTELLIGENT RECIPE SUGGESTIONS using Graph Theory, Backtracking & Greedy Algorithms
-    
-    This endpoint demonstrates:
-    - GREEDY ALGORITHM: Fast ingredient matching and initial filtering
-    - GRAPH THEORY: ingredient relationship analysis and substitution finding
-    - BACK TRACKING: Optimal recipe combination selection with constraints
-    """
+    """Return ingredient coverage with explicit dataset label filters."""
+    import asyncio
+    terms = [t.strip() for t in request.available_ingredients if t.strip()]
+    if not terms or any(len(term) > 100 for term in terms):
+        raise HTTPException(status_code=422, detail="Supply ingredient names of 1 to 100 characters.")
+    diets = {item.value for item in request.dietary_restrictions or []}
+    if diets - {"vegetarian", "vegan", "gluten-free"}:
+        raise HTTPException(status_code=422, detail="The local catalog cannot verify that diet label.")
     try:
-        logger.info(f"Recipe suggestion request: {len(request.available_ingredients)} ingredients")
-        
-        # Use the enhanced recipe service with integrated algorithms
-        raw_recipes = await recipe_service.search_recipes_with_algorithms(
-            available_ingredients=request.available_ingredients,
-            cuisine=request.cuisine_preference.value if request.cuisine_preference else None,
-            diet=request.dietary_restrictions[0].value if request.dietary_restrictions else None,
-            limit=request.max_recipes
+        raw_recipes = await asyncio.to_thread(
+            recipe_service.simple_service.indian_service.search_by_ingredients,
+            terms, request.max_recipes or 10, diets,
+            request.cuisine_preference.value if request.cuisine_preference else None,
         )
-        
-        # Convert to RecipeResponse format
         recipe_responses = []
         for i, recipe in enumerate(raw_recipes):
             # Handle ingredient format conversion
@@ -148,7 +142,7 @@ async def suggest_recipes(request: RecipeRequest) -> List[RecipeResponse]:
         
     except Exception as e:
         logger.error(f"Error in recipe suggestion: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Algorithm processing failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Recipe search unavailable")
 
 @app.post("/api/ingredients/gap-analysis", response_model=IngredientGapResponse)
 async def analyze_ingredient_gap(request: RecipeRequest):

@@ -65,12 +65,12 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
             }}
           />
           {/* Match Percentage Badge */}
-          {recipe.match_percentage !== undefined && (
+          {typeof recipe.match_percentage === 'number' && (
             <Badge 
               variant={recipe.match_percentage >= 80 ? "default" : recipe.match_percentage >= 50 ? "secondary" : "outline"}
               className="absolute top-2 right-2 text-xs font-bold bg-white/90 backdrop-blur"
             >
-              {recipe.match_percentage.toFixed(0)}% Match
+              {recipe.match_percentage.toFixed(0)}% of pantry items used
             </Badge>
           )}
           {recipe.difficulty && (

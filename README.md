@@ -25,6 +25,16 @@
 
 ---
 
+## How ingredient search works
+
+Send `{"available_ingredients":["rice","onion"],"max_recipes":3}` to `POST /api/recipes/suggest`. Coverage represents the share of distinct requested ingredients matched in the recipe. A high score can still leave ingredients to buy. Check the missing items separately. Diet labels come from the catalogue and cannot establish allergy safety.
+
+From `backend`, run `python -m pytest -q test_rank.py`. The tests read the bundled recipe catalogue, check ranking and identifiers, isolate term matching with a small fixture and exercise the FastAPI route.
+
+**Before a wider release**
+
+Test the dashboard under slow, overlapping requests. Compare the top results with human judgements, especially for regional names and multiword ingredients.
+
 ## 🚀 The Vision: Computational Gastronomy
 
 PantryIQ is not just another recipe finder. It's an intelligent culinary assistant engineered to solve the "what can I make?" problem with computational precision. By leveraging a sophisticated blend of graph theory, backtracking, and greedy algorithms, PantryIQ models the complex relationships between ingredients to deliver optimal, context-aware recipe suggestions from what you already have in your kitchen.

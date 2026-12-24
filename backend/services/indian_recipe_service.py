@@ -4,6 +4,7 @@ Uses curated image URLs for accurate recipe images
 """
 
 import csv
+import re
 import os
 from typing import List, Dict, Optional
 import logging
@@ -31,7 +32,7 @@ class IndianRecipeService:
                 logger.error(f"❌ CSV file not found at {self.csv_path}")
                 return
             
-            with open(self.csv_path, 'r', encoding='utf-8') as file:
+            with open(self.csv_path, 'r', encoding='utf-8-sig') as file:
                 csv_reader = csv.DictReader(file)
                 for row in csv_reader:
                     self.recipes.append(row)
@@ -40,132 +41,48 @@ class IndianRecipeService:
         except Exception as e:
             logger.error(f"❌ Error loading CSV: {e}")
     
-    def search_by_ingredients(self, ingredients: List[str], limit: int = 20) -> List[Dict]:
-        """
-        FAST: Accurate ingredient-based search (no API calls)
-        """
-        if not ingredients or not self.recipes:
+    def search_by_ingredients(self, ingredients: List[str], limit: int = 20,
+                              diets=(), cuisine=None) -> List[Dict]:
+        """Rank by the fraction of distinct pantry items used, then shopping effort."""
+        pantry = sorted({" ".join(term.casefold().split()) for term in ingredients if term.strip()})
+        if not pantry or limit < 1:
             return []
-        
-        # Clean and normalize ingredients
-        cleaned_ingredients = []
-        for ing in ingredients:
-            if not ing or not ing.strip():
+        patterns = {term: re.compile(r"(?<!\w)" + re.escape(term) + r"(?:es|s)?(?!\w)")
+                    for term in pantry}
+        labels = {
+            "vegetarian": {"Vegetarian", "High Protein Vegetarian", "Vegan"},
+            "vegan": {"Vegan"}, "gluten-free": {"Gluten Free"},
+        }
+        ranked = []
+        for row in self.recipes:
+            if any(row.get("Diet") not in labels.get(diet, set()) for diet in diets):
                 continue
-            ing_lower = ing.strip().lower()
-            cleaned_ingredients.append(ing_lower)
-            # Add first word for compound ingredients
-            words = ing_lower.split()
-            if len(words) > 1 and words[0] not in cleaned_ingredients:
-                cleaned_ingredients.append(words[0])
-        
-        if not cleaned_ingredients:
-            return []
-        
-        logger.info(f"🔍 Searching for recipes with: {cleaned_ingredients}")
-        
-        matched_recipes = []
-        
-        for recipe in self.recipes:
-            # Get recipe ingredients
-            recipe_ingredients_str = recipe.get('TranslatedIngredients', recipe.get('Ingredients', ''))
-            if not recipe_ingredients_str:
+            if cuisine and cuisine.casefold() not in row.get("Cuisine", "").casefold().split():
                 continue
-            
-            # Parse ingredients
-            recipe_ingredients = []
-            for ing in recipe_ingredients_str.split(','):
-                ing_clean = ing.strip().lower()
-                if ing_clean:
-                    recipe_ingredients.append(ing_clean)
-                    first_word = ing_clean.split()[0] if ing_clean.split() else ''
-                    if first_word and first_word not in recipe_ingredients:
-                        recipe_ingredients.append(first_word)
-            
-            # ACCURATE MATCHING
-            matched_ingredients = []
-            matched_count = 0
-            
-            for user_ing in cleaned_ingredients:
-                matched = False
-                for recipe_ing in recipe_ingredients:
-                    if (user_ing == recipe_ing or 
-                        user_ing in recipe_ing or 
-                        recipe_ing in user_ing or
-                        self._fuzzy_match(user_ing, recipe_ing)):
-                        if user_ing not in matched_ingredients:
-                            matched_ingredients.append(user_ing)
-                            matched_count += 1
-                            matched = True
-                        break
-            
-            # Calculate match percentage
-            total_user_ingredients = len(set([ing for ing in cleaned_ingredients if len(ing) > 2]))
-            match_percentage = (matched_count / total_user_ingredients * 100) if total_user_ingredients > 0 else 0
-            
-            # FLEXIBLE FILTER
-            if total_user_ingredients == 1:
-                if matched_count < 1:
-                    continue
-            else:
-                if match_percentage < 40:
-                    continue
-            
-            # Calculate missing ingredients
-            missing_ingredients = []
-            for recipe_ing in recipe_ingredients[:8]:
-                is_covered = False
-                for user_ing in cleaned_ingredients:
-                    if user_ing in recipe_ing or recipe_ing in user_ing:
-                        is_covered = True
-                        break
-                if not is_covered and recipe_ing and len(recipe_ing) > 2:
-                    missing_ingredients.append(recipe_ing)
-            
-            # Get cuisine
-            cuisine = recipe.get('Cuisine', 'Indian')
-            is_indian = any(word in cuisine.lower() for word in ['indian', 'south', 'north', 'andhra', 'bengali', 'punjabi', 'gujarati'])
-            
-            # SCORING with MASSIVE Indian boost
-            base_score = match_percentage + (matched_count * 15)
-            missing_penalty = len(missing_ingredients) * 0.8
-            
-            if is_indian:
-                final_score = (base_score * 10.0) - missing_penalty + 100
-            else:
-                final_score = base_score - missing_penalty
-            
-            # Bonus for high matches
-            if match_percentage >= 80:
-                final_score += 30
-            elif match_percentage >= 60:
-                final_score += 15
-            
-            # Format recipe
-            formatted = self._format_recipe(recipe)
-            formatted['match_score'] = final_score
-            formatted['match_percentage'] = round(match_percentage, 1)
-            formatted['matched_ingredients'] = matched_ingredients[:10]
-            formatted['missing_ingredients'] = missing_ingredients[:5]
-            formatted['total_matched'] = matched_count
-            formatted['total_user_ingredients'] = total_user_ingredients
-            formatted['algorithm_used'] = 'indian_dataset_fast_v4'
-            
-            matched_recipes.append(formatted)
-        
-        # Sort by score
-        matched_recipes.sort(
-            key=lambda r: (
-                r.get('match_score', 0),
-                r.get('match_percentage', 0),
-                -len(r.get('missing_ingredients', []))
-            ),
-            reverse=True
-        )
-        
-        logger.info(f"✅ Found {len(matched_recipes)} recipes (returning top {limit})")
-        return matched_recipes[:limit]
-    
+            source = row.get("TranslatedIngredients") or row.get("Ingredients") or ""
+            parts = list(dict.fromkeys(t.strip() for t in source.split(",") if t.strip()))
+            matched = set()
+            missing = []
+            for part in parts:
+                text = " ".join(part.casefold().split())
+                hits = [term for term, regex in patterns.items() if regex.search(text)]
+                if hits:
+                    matched.update(hits)
+                else:
+                    missing.append(part)
+            if matched:
+                ranked.append((row, sorted(matched), missing))
+        ranked.sort(key=lambda item: (-len(item[1]), len(item[2]), item[0].get("Srno","")))
+        results = []
+        for row, hits, missing in ranked[:limit]:
+            score = len(hits) / len(pantry)
+            results.append({**self._format_recipe(row),
+                "match_score": score, "match_percentage": round(score * 100, 1),
+                "matched_ingredients": hits, "missing_ingredients": missing,
+                "total_matched": len(hits), "total_user_ingredients": len(pantry),
+                "algorithm_used": "pantry-coverage-v1"})
+        return results
+
     def _fuzzy_match(self, str1: str, str2: str, threshold: float = 0.8) -> bool:
         """Check if two strings are similar enough"""
         if len(str1) < 3 or len(str2) < 3:
